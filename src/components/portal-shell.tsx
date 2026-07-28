@@ -1,6 +1,6 @@
 import { Brand, DemoBadge } from "@/components/brand";
 
-const steps = ["Alumno", "Reserva", "Pago", "Confirmación"];
+const steps = ["Alumno", "Mi semana", "Pago", "Confirmación"];
 
 export function PortalShell({
   step,

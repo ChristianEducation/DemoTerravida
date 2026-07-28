@@ -1,5 +1,7 @@
-export type ReservationMode = "diario" | "semanal" | "mensual" | "manual";
 export type CutoffMode = "automatico" | "abierto" | "cerrado";
+export type LunchPricingMode = "daily" | "weekly";
+export type LunchSource = "online" | "manual";
+export type CafeteriaCategory = "sandwiches" | "snacks" | "horneados" | "bebestibles";
 
 export interface Student {
   id: string;
@@ -20,32 +22,64 @@ export interface MenuDay {
 export interface MenuWeek {
   id: string;
   label: string;
+  shortLabel: string;
   startDate: string;
   endDate: string;
   days: MenuDay[];
+}
+
+export interface CafeteriaProduct {
+  id: string;
+  name: string;
+  description: string;
+  category: CafeteriaCategory;
+  price: number;
+}
+
+export interface LunchItem {
+  studentId: string;
+  date: string;
+  weekId: string;
+  unitPriceApplied: number;
+  pricingMode: LunchPricingMode;
+  source: LunchSource;
+}
+
+export interface CafeteriaItem {
+  studentId: string;
+  date: string;
+  productId: string;
+  productName: string;
+  category: CafeteriaCategory;
+  quantity: number;
+  unitPrice: number;
 }
 
 export interface Order {
   id: string;
   studentId: string;
   purchasedAt: string;
-  mode: ReservationMode;
-  dates: string[];
-  unitPrice: number;
+  lunchItems: LunchItem[];
+  cafeteriaItems: CafeteriaItem[];
+  lunchSubtotal: number;
+  cafeteriaSubtotal: number;
   total: number;
 }
 
-export interface Reservation {
-  id: string;
-  orderId: string;
-  studentId: string;
+export interface CartCafeteriaLine {
   date: string;
-  source: "online" | "manual";
-  deliveredAt?: string;
+  productId: string;
+  quantity: number;
+}
+
+export interface Cart {
+  lunchDates: string[];
+  cafeteria: CartCafeteriaLine[];
 }
 
 export interface DemoConfig {
-  dailyPrice: number;
+  dailyLunchPrice: number;
+  weeklyLunchUnitPrice: number;
   bookingCutoff: string;
   cutoffMode: CutoffMode;
 }

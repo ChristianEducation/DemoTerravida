@@ -56,3 +56,13 @@ export const currentSantiagoTime = (now = new Date()) =>
 
 export const isBeforeCutoff = (cutoff: string, now = new Date()) =>
   currentSantiagoTime(now) < cutoff;
+
+const dayAbbreviations: Record<string, string> = {
+  Lunes: "LUN",
+  Martes: "MAR",
+  Miércoles: "MIÉ",
+  Jueves: "JUE",
+};
+
+export const formatDayLabel = (date: string, dayName: string) =>
+  `${dayAbbreviations[dayName] ?? dayName.slice(0, 3).toUpperCase()} ${Number(date.slice(-2))}`;

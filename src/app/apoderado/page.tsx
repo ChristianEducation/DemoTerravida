@@ -33,7 +33,7 @@ export default function StudentSelectionPage() {
 
   return (
     <PortalShell step={1}>
-      <div className="grid items-start gap-8 lg:grid-cols-[0.7fr_1.3fr] lg:gap-12">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[0.7fr_1.3fr] lg:gap-12">
         <section className="lg:sticky lg:top-8">
           <span className="eyebrow"><UserRound size={14} /> Nueva reserva</span>
           <h1 className="display-font mt-3 max-w-md text-[1.55rem] font-bold leading-[1.15] tracking-[-0.02em] sm:text-[1.75rem]">
@@ -48,8 +48,8 @@ export default function StudentSelectionPage() {
         </section>
 
         <section className="surface rounded-2xl p-5 sm:p-7" aria-label="Selección del estudiante">
-          <div className="grid gap-5">
-            <label className="grid gap-2">
+          <div className="grid grid-cols-1 gap-5">
+            <label className="grid grid-cols-1 gap-2">
               <span className="flex items-center justify-between text-sm font-extrabold">
                 <span><span className="mr-2 text-[var(--terra)]">01</span>Curso</span>
                 {course && <Check size={16} className="text-[var(--pine)]" aria-label="Completado" />}
@@ -69,7 +69,7 @@ export default function StudentSelectionPage() {
               </select>
             </label>
 
-            <label className="grid gap-2">
+            <label className="grid grid-cols-1 gap-2">
               <span className="flex items-center justify-between text-sm font-extrabold">
                 <span><span className="mr-2 text-[var(--terra)]">02</span>Estudiante</span>
                 {studentId && <Check size={16} className="text-[var(--pine)]" aria-label="Completado" />}
@@ -100,12 +100,12 @@ export default function StudentSelectionPage() {
                     </div>
                     <div className="ml-auto hidden text-right sm:block">
                       <p className="mb-0.5 text-xs font-bold text-[var(--navy)]">Valor demo</p>
-                      <p className="mb-0 font-extrabold tabular-nums text-[var(--navy-dark)]">{formatCLP(config.dailyPrice)}</p>
+                      <p className="mb-0 font-extrabold tabular-nums text-[var(--navy-dark)]">{formatCLP(config.dailyLunchPrice)}</p>
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-[color:var(--navy)]/12 pt-3 sm:hidden">
                     <span className="inline-flex items-center gap-2 text-xs font-bold text-[var(--navy)]"><BadgeDollarSign size={16} /> Valor demo</span>
-                    <strong className="tabular-nums">{formatCLP(config.dailyPrice)}</strong>
+                    <strong className="tabular-nums">{formatCLP(config.dailyLunchPrice)}</strong>
                   </div>
                 </div>
               )}
@@ -113,7 +113,7 @@ export default function StudentSelectionPage() {
           </div>
 
           <button type="button" className="btn-primary mt-6 w-full" disabled={!student} onClick={continueFlow}>
-            Continuar a la reserva <ArrowRight size={17} aria-hidden="true" />
+            Continuar a Mi semana <ArrowRight size={17} aria-hidden="true" />
           </button>
         </section>
       </div>

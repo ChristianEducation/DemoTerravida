@@ -11,90 +11,108 @@ import {
   type ReactNode,
 } from "react";
 import {
+  cafeteriaProducts,
   initialConfig,
+  initialDeliveries,
   initialMenus,
   initialOrders,
-  initialReservations,
 } from "@/data/demo-data";
-import type { CutoffMode, DemoConfig, MenuWeek, Order, Reservation, ReservationMode } from "@/types";
+import {
+  buildCafeteriaItems,
+  buildLunchItems,
+  computeCafeteriaSubtotal,
+  computeLunchGroups,
+  historicalLunchDates,
+  lunchGroupsTotal,
+} from "@/lib/pricing";
+import type { Cart, CutoffMode, DemoConfig, MenuWeek, Order } from "@/types";
 
 interface DemoState {
   selectedStudentId: string | null;
-  selectedMode: ReservationMode;
   selectedWeekIndex: number;
-  selectedDates: string[];
+  cart: Cart;
   lastOrderId: string | null;
   orders: Order[];
-  reservations: Reservation[];
+  deliveries: Record<string, string>;
   menus: MenuWeek[];
   config: DemoConfig;
 }
 
+const emptyCart: Cart = { lunchDates: [], cafeteria: [] };
+
 type Action =
   | { type: "hydrate"; payload: DemoState }
   | { type: "select-student"; studentId: string }
-  | { type: "select-mode"; mode: ReservationMode }
   | { type: "select-week"; index: number }
-  | { type: "toggle-date"; date: string }
-  | { type: "purchase"; order: Order; reservations: Reservation[] }
-  | { type: "add-manual-reservation"; order: Order; reservation: Reservation }
-  | { type: "deliver"; reservationId: string; deliveredAt: string }
+  | { type: "toggle-lunch"; date: string }
+  | { type: "add-lunch-dates"; dates: string[] }
+  | { type: "set-cafeteria-quantity"; date: string; productId: string; quantity: number }
+  | { type: "purchase"; order: Order }
+  | { type: "add-manual-lunch"; order: Order }
+  | { type: "deliver"; key: string; deliveredAt: string }
   | { type: "update-cutoff-mode"; mode: CutoffMode }
   | { type: "reset" };
 
 const createInitialState = (): DemoState => ({
   selectedStudentId: null,
-  selectedMode: "diario",
   selectedWeekIndex: 0,
-  selectedDates: [],
+  cart: emptyCart,
   lastOrderId: null,
   orders: initialOrders,
-  reservations: initialReservations,
+  deliveries: initialDeliveries,
   menus: initialMenus,
   config: initialConfig,
 });
+
+export const deliveryKey = (studentId: string, date: string) => `${studentId}__${date}`;
 
 function reducer(state: DemoState, action: Action): DemoState {
   switch (action.type) {
     case "hydrate":
       return action.payload;
     case "select-student":
-      return { ...state, selectedStudentId: action.studentId, selectedDates: [], lastOrderId: null };
-    case "select-mode":
-      return { ...state, selectedMode: action.mode, selectedDates: [] };
+      return { ...state, selectedStudentId: action.studentId, cart: emptyCart, lastOrderId: null };
     case "select-week":
-      return { ...state, selectedWeekIndex: action.index, selectedDates: [] };
-    case "toggle-date":
+      return { ...state, selectedWeekIndex: action.index };
+    case "toggle-lunch":
       return {
         ...state,
-        selectedDates: state.selectedDates.includes(action.date)
-          ? state.selectedDates.filter((date) => date !== action.date)
-          : state.selectedMode === "diario"
-            ? [action.date]
-            : [...state.selectedDates, action.date].sort(),
+        cart: {
+          ...state.cart,
+          lunchDates: state.cart.lunchDates.includes(action.date)
+            ? state.cart.lunchDates.filter((date) => date !== action.date)
+            : [...state.cart.lunchDates, action.date].sort(),
+        },
       };
+    case "add-lunch-dates":
+      return {
+        ...state,
+        cart: {
+          ...state.cart,
+          lunchDates: Array.from(new Set([...state.cart.lunchDates, ...action.dates])).sort(),
+        },
+      };
+    case "set-cafeteria-quantity": {
+      const existing = state.cart.cafeteria.filter(
+        (line) => !(line.date === action.date && line.productId === action.productId),
+      );
+      const cafeteria =
+        action.quantity > 0
+          ? [...existing, { date: action.date, productId: action.productId, quantity: action.quantity }]
+          : existing;
+      return { ...state, cart: { ...state.cart, cafeteria } };
+    }
     case "purchase":
       return {
         ...state,
         orders: [action.order, ...state.orders],
-        reservations: [...action.reservations, ...state.reservations],
+        cart: emptyCart,
         lastOrderId: action.order.id,
       };
-    case "add-manual-reservation":
-      return {
-        ...state,
-        orders: [action.order, ...state.orders],
-        reservations: [action.reservation, ...state.reservations],
-      };
+    case "add-manual-lunch":
+      return { ...state, orders: [action.order, ...state.orders] };
     case "deliver":
-      return {
-        ...state,
-        reservations: state.reservations.map((reservation) =>
-          reservation.id === action.reservationId
-            ? { ...reservation, deliveredAt: action.deliveredAt }
-            : reservation,
-        ),
-      };
+      return { ...state, deliveries: { ...state.deliveries, [action.key]: action.deliveredAt } };
     case "update-cutoff-mode":
       return { ...state, config: { ...state.config, cutoffMode: action.mode } };
     case "reset":
@@ -104,19 +122,21 @@ function reducer(state: DemoState, action: Action): DemoState {
 
 interface DemoContextValue extends DemoState {
   hydrated: boolean;
+  cafeteriaProducts: typeof cafeteriaProducts;
   selectStudent: (studentId: string) => void;
-  selectMode: (mode: ReservationMode) => void;
   selectWeek: (index: number) => void;
-  toggleDate: (date: string) => void;
-  confirmPurchase: (studentId: string, unitPrice: number) => Order;
-  addManualReservation: (studentId: string, date: string) => Reservation | null;
-  confirmDelivery: (reservationId: string) => void;
+  toggleLunch: (date: string) => void;
+  reserveFullWeek: (dates: string[]) => void;
+  setCafeteriaQuantity: (date: string, productId: string, quantity: number) => void;
+  confirmPurchase: (studentId: string) => Order;
+  addManualLunch: (studentId: string, date: string) => Order | null;
+  confirmDelivery: (studentId: string, date: string) => void;
   updateCutoffMode: (mode: CutoffMode) => void;
   resetDemo: () => void;
 }
 
 const DemoContext = createContext<DemoContextValue | null>(null);
-const STORAGE_KEY = "terravida-demo-state-v1";
+const STORAGE_KEY = "terravida-demo-state-v2";
 
 export function DemoProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, undefined, createInitialState);
@@ -138,86 +158,78 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   }, [hydrated, state]);
 
   const confirmPurchase = useCallback(
-    (studentId: string, unitPrice: number) => {
-      const id = `order-${Date.now()}`;
-      const dates = state.selectedDates
-        .filter(
-          (date) =>
-            !state.reservations.some(
-              (reservation) => reservation.studentId === studentId && reservation.date === date,
-            ),
-        )
-        .sort();
+    (studentId: string) => {
+      const lunchGroups = computeLunchGroups(state.cart.lunchDates, state.menus, state.config);
+      const lunchItems = buildLunchItems(lunchGroups, "online").map((item) => ({ ...item, studentId }));
+      const cafeteriaItems = buildCafeteriaItems(state.cart.cafeteria, cafeteriaProducts).map((item) => ({
+        ...item,
+        studentId,
+      }));
+      const lunchSubtotal = lunchGroupsTotal(lunchGroups);
+      const cafeteriaSubtotal = computeCafeteriaSubtotal(state.cart.cafeteria, cafeteriaProducts);
       const order: Order = {
-        id,
+        id: `order-${Date.now()}`,
         studentId,
         purchasedAt: new Date().toISOString(),
-        mode: state.selectedMode,
-        dates,
-        unitPrice,
-        total: dates.length * unitPrice,
+        lunchItems,
+        cafeteriaItems,
+        lunchSubtotal,
+        cafeteriaSubtotal,
+        total: lunchSubtotal + cafeteriaSubtotal,
       };
-      const reservations: Reservation[] = dates.map((date, index) => ({
-        id: `${id}-reservation-${index + 1}`,
-        orderId: id,
-        studentId,
-        date,
-        source: "online",
-      }));
-      dispatch({ type: "purchase", order, reservations });
+      dispatch({ type: "purchase", order });
       return order;
     },
-    [state.reservations, state.selectedDates, state.selectedMode],
+    [state.cart, state.config, state.menus],
   );
 
-  const addManualReservation = useCallback(
+  const addManualLunch = useCallback(
     (studentId: string, date: string) => {
-      const duplicate = state.reservations.some(
-        (reservation) => reservation.studentId === studentId && reservation.date === date,
-      );
-      if (duplicate) return null;
-      const id = `order-manual-${Date.now()}`;
+      const reserved = historicalLunchDates(state.orders, studentId);
+      if (reserved.has(date)) return null;
+      const week = state.menus.find((item) => item.days.some((day) => day.date === date));
+      if (!week) return null;
+      const unitPrice = state.config.dailyLunchPrice;
       const order: Order = {
-        id,
+        id: `order-manual-${Date.now()}`,
         studentId,
         purchasedAt: new Date().toISOString(),
-        mode: "manual",
-        dates: [date],
-        unitPrice: state.config.dailyPrice,
-        total: state.config.dailyPrice,
+        lunchItems: [
+          { studentId, date, weekId: week.id, unitPriceApplied: unitPrice, pricingMode: "daily", source: "manual" },
+        ],
+        cafeteriaItems: [],
+        lunchSubtotal: unitPrice,
+        cafeteriaSubtotal: 0,
+        total: unitPrice,
       };
-      const reservation: Reservation = {
-        id: `${id}-reservation-1`,
-        orderId: id,
-        studentId,
-        date,
-        source: "manual",
-      };
-      dispatch({ type: "add-manual-reservation", order, reservation });
-      return reservation;
+      dispatch({ type: "add-manual-lunch", order });
+      return order;
     },
-    [state.config.dailyPrice, state.reservations],
+    [state.config.dailyLunchPrice, state.menus, state.orders],
   );
 
   const value = useMemo<DemoContextValue>(
     () => ({
       ...state,
       hydrated,
+      cafeteriaProducts,
       selectStudent: (studentId) => dispatch({ type: "select-student", studentId }),
-      selectMode: (mode) => dispatch({ type: "select-mode", mode }),
       selectWeek: (index) => dispatch({ type: "select-week", index }),
-      toggleDate: (date) => dispatch({ type: "toggle-date", date }),
+      toggleLunch: (date) => dispatch({ type: "toggle-lunch", date }),
+      reserveFullWeek: (dates) => dispatch({ type: "add-lunch-dates", dates }),
+      setCafeteriaQuantity: (date, productId, quantity) =>
+        dispatch({ type: "set-cafeteria-quantity", date, productId, quantity }),
       confirmPurchase,
-      addManualReservation,
-      confirmDelivery: (reservationId) =>
-        dispatch({ type: "deliver", reservationId, deliveredAt: new Date().toISOString() }),
+      addManualLunch,
+      confirmDelivery: (studentId, date) =>
+        dispatch({ type: "deliver", key: deliveryKey(studentId, date), deliveredAt: new Date().toISOString() }),
       updateCutoffMode: (mode) => dispatch({ type: "update-cutoff-mode", mode }),
       resetDemo: () => {
         window.localStorage.removeItem(STORAGE_KEY);
         dispatch({ type: "reset" });
       },
     }),
-    [addManualReservation, confirmPurchase, hydrated, state],
+    [addManualLunch, confirmPurchase, hydrated, state],
   );
 
   return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
